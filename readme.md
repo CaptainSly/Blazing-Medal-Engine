@@ -19,7 +19,7 @@ Graphics Card: Anything that supports OpenGL 4.6
 # Build Instructions
 
 ## Linux
-Run `./gradlew installDist`. The folder that gets created is located inside the `./upf-core/build/install` folder, when we refer to the `./blazing-medal` folder we really mean `./upf-core/build/install/blazing-medal-engine/bin/blazing-medal` folder. Place your Fire Emblem Sacred Stones cart inside the `./blazing-medal/data` folder under the name, `fe8asdf.gba`. Execute the file by running `./blazing-medal-engine` The cart can be removed after the game has fully launched and the `sacred.udh` file exists. The game runs completely off the `sacred.udh` file.
+Run `./gradlew installDist`. The folder that gets created is located inside the `./upf-core/build/install` folder, when we refer to the `./blazing-medal` folder we really mean `./upf-core/build/install/blazing-medal-engine/bin/blazing-medal` folder. Place your Fire Emblem Sacred Stones cart inside the `./blazing-medal/data` folder under the name, `fe8.gba`. Execute the file by running `./blazing-medal-engine` The cart can be removed after the game has fully launched and the `sacred.udh` file exists. The game runs completely off the `sacred.udh` file.
 
 ## MacOS
 See below

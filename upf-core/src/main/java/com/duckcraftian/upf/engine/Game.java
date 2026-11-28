@@ -4,7 +4,9 @@ import com.duckcraftian.upf.UPF;
 import com.duckcraftian.upf.engine.system.EntryPoint;
 import com.duckcraftian.upf.fe.FEText;
 import com.duckcraftian.upf.fe.FireEmblem;
+import com.duckcraftian.upf.fe.system.ChapterLoader;
 import com.duckcraftian.upf.fe.system.FERipper;
+import com.duckcraftian.upf.gba.gfx.PPURenderer;
 import com.duckcraftian.upf.serialization.UPDHSerializer;
 import org.tinylog.Logger;
 
@@ -16,11 +18,13 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.List;
 
+import static com.duckcraftian.upf.gba.GBA.PPU;
 import static com.duckcraftian.upf.system.Utils.toHex;
 
 public class Game implements EntryPoint {
 
     private Path dataFile;
+    private PPURenderer renderer;
 
     public Game() {
         UPF.REGISTRY_MANAGER.createNamespace(FireEmblem.NAMESPACE);
@@ -56,6 +60,14 @@ public class Game implements EntryPoint {
             throw new RuntimeException(e);
         }
 
+        renderer = new PPURenderer();
+        try {
+            ChapterLoader.loadChapter(dataFile, 0);
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        } catch (NoSuchAlgorithmException e) {
+            throw new RuntimeException(e);
+        }
     }
 
     @Override
@@ -64,6 +76,7 @@ public class Game implements EntryPoint {
 
     @Override
     public void render() {
+        renderer.onRender();
     }
 
     @Override
@@ -72,6 +85,7 @@ public class Game implements EntryPoint {
 
     @Override
     public void onDispose() {
+        renderer.onDispose();
     }
 
 }

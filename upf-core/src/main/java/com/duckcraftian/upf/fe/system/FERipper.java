@@ -11,11 +11,14 @@ import java.net.URISyntaxException;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-import static com.duckcraftian.upf.fe.FireEmblem.ROM_SHA1;
-import static com.duckcraftian.upf.fe.FireEmblem.TEXT_MSG_COUNT;
+import static com.duckcraftian.upf.fe.FireEmblem.*;
+import static com.duckcraftian.upf.gba.GBA.ROM_ADDRESS_MASK;
+import static com.duckcraftian.upf.system.DataTypeHelper.u32LE;
+import static com.duckcraftian.upf.system.DataTypeHelper.u8;
 
 public class FERipper implements IDisposable {
 
@@ -36,7 +39,31 @@ public class FERipper implements IDisposable {
 
         entries.put("text/messages", ripText(rom));
 
+        ripMaps(rom, entries);
+
         UPDHSerializer.write(outFile, entries);
+    }
+
+    private void ripMaps(byte[] rom, LinkedHashMap<String, byte[]> entries) throws IOException {
+        byte[] table = Arrays.copyOfRange(rom, CHAPTER_TABLE, CHAPTER_TABLE + (CHAPTER_COUNT * CHAPTER_STRIDE));
+        entries.put("map/chapters", table);
+
+        int[] fields = new int[]{CHAPTER_OBJ1, CHAPTER_PALETTE, CHAPTER_CONFIG, CHAPTER_LAYOUT};
+
+        for (int ch = 0; ch < CHAPTER_COUNT; ch++) {
+            int base = ch * CHAPTER_STRIDE;
+            for (int field : fields) {
+                int id = u8(table, base + field);
+                String key = "map/asset/" + id;
+                if (!entries.containsKey(key)) {
+                    long at = u32LE(rom, ASSET_TABLE + id * 4) & ROM_ADDRESS_MASK;
+                    if (field == CHAPTER_PALETTE)
+                        entries.put(key, Arrays.copyOfRange(rom, (int) at, (int) (at + MAP_PALETTE_SIZE)));
+                    else entries.put(key, cfs.readLZ77(at));
+                }
+
+            }
+        }
     }
 
     private byte[] ripText(byte[] rom) throws IOException {
