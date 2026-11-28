@@ -15,7 +15,9 @@
 *.iml
 
 # UPF engine folder (must match engineFolder in upf-core/build.gradle.kts)
-upf-engine/
+blazing-medal/
+*.udh
+*.gba
 
 # Scratch space and local Claude settings
 .tmp/

@@ -4,6 +4,7 @@ import com.duckcraftian.upf.system.Utils;
 
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import static com.duckcraftian.upf.fe.FireEmblem.*;
@@ -52,6 +53,20 @@ public class FEText {
             } else if (payload == 0) return out.toByteArray();
         }
 
+    }
+
+    public static List<byte[]> splitMessages(byte[] bank) {
+        List<byte[]> messages = new ArrayList<>();
+        int start = 0;
+
+        for (int i = 0; i < bank.length; i++) {
+            if (bank[i] == 0) {
+                messages.add(Arrays.copyOfRange(bank, start, i + 1));
+                start = i + 1;
+            }
+        }
+
+        return messages;
     }
 
 }

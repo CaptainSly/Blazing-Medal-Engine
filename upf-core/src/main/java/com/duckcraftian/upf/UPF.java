@@ -17,11 +17,11 @@ import java.util.List;
 
 public class UPF {
 
-    public static final String WINDOW_TITLE = "Untitled Porting Framework";
+    public static final String WINDOW_TITLE = "Blazing Medal Engine";
     public static final String MAJOR = "0";
     public static final String MINOR = "1";
     public static final String BUGFIX = "0";
-    public static final String CODENAME = "0xDEADBEEF";
+    public static final String CODENAME = "Formortiis";
 
     // ------------ COLORS -------------
     public static final Color WHITE = new Color(1, 1, 1, 1);
