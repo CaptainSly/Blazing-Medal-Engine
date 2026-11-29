@@ -1,6 +1,6 @@
 #version 460 core
 
-// #include "shaders/gba/gba_memory.glsl"
+// #include "shaders/gba/commons/gba_memory.glsl"
 
 uniform ivec2 spritePos;
 uniform ivec2 spriteSize;
@@ -27,6 +27,6 @@ void main() {
     uint index = (p.x & 1) == 0 ? (pair & 0xFu) : (pair >> 4);
     if (index == 0u) discard;
 
-    ivec3 c5 = paletteColor(256 + paletteBank * 16 + int(index));
+    ivec3 c5 = paletteColor(256 + paletteBank * 16 + int(index), screen.y);
     color = vec4(vec3(c5), float(flags)) / 255.0;
 }

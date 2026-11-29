@@ -40,7 +40,6 @@ public class ChapterLoader {
         int width = u8(layout, 0);
         int height = u8(layout, 1);
         byte[] tilemap = new byte[0x800];
-        for (int i = 0; i < tilemap.length; i++) tilemap[i] = 0;
 
         for (int my = 0; my < Math.min(height, 10); my++) {
             for (int mx = 0; mx < Math.min(width, 15); mx++) {
@@ -68,7 +67,6 @@ public class ChapterLoader {
         Logger.debug("Tilemap: " + Utils.hash(tilemap));
         loadObjUiGfx(dataFile);
         putTestCursor();
-        putTestEffect();
     }
 
     private static void copy2dChr(byte[] src, int dst, int width, int height) {
@@ -105,24 +103,6 @@ public class ChapterLoader {
                 PPU.writeOam(i * 4 + a, corners[i * 3 + a]);
             }
         }
-
-    }
-
-    private static void putTestEffect() {
-        PPU.writeOam(16, 0x0410);
-        PPU.writeOam(17, 0x4010);
-        PPU.writeOam(18, 0x1000);
-
-        PPU.write(REG_DISPCNT, MAP_DISPCNT | DISPCNT_WIN0_ON | DISPCNT_WIN1_ON);
-        PPU.write(REG_WIN0H, 0x0860);
-        PPU.write(REG_WIN0V, 0x0848);
-        PPU.write(REG_WIN1H, 0x8896);
-        PPU.write(REG_WIN1V, 0x3C64);
-        PPU.write(REG_WININ, 0x0838);
-        PPU.write(REG_WINOUT, 0x0018);
-        PPU.write(REG_BLDCNT, 0x08C8);
-        PPU.write(REG_BLDALPHA, 0x0808);
-        PPU.write(REG_BLDY, 8);
 
     }
 

@@ -9,10 +9,12 @@ public class GBA {
     public static final int SCREEN_WIDTH = 240;
     public static final int SCREEN_HEIGHT = 160;
     public static final int PALETTE_COLORS = 512;
-    public static final int LAYER_COUNT = 5;
+    public static final int SCANLINES = 228;
 
     public static final int VRAM_SIZE = 0x18000;
     public static final int IO_SIZE = 0x60;
+
+    public static final int IO_HALFWORDS = IO_SIZE / 2;
 
     public static final int OAM_ENTRIES = 128;
     public static final int OAM_HIDDEN = 0x0200;
@@ -24,6 +26,8 @@ public class GBA {
 
     // Registers
     public static final int REG_DISPCNT = 0x00;
+    public static final int REG_DISPSTAT = 0x04;
+    public static final int REG_VCOUNT = 0x06;
     public static final int REG_BG0CNT = 0x08;
     public static final int REG_BG0HOFS = 0x10;
     public static final int REG_WIN0H = 0x40;
@@ -35,6 +39,9 @@ public class GBA {
     public static final int REG_BLDCNT = 0x50;
     public static final int REG_BLDALPHA = 0x52;
     public static final int REG_BLDY = 0x54;
+
+    public static final int DISPSTAT_HBLANK_IRQ = 0x0010;
+    public static final int DISPSTAT_VCOUNT_IRQ = 0x0020;
 
     public static final int DISPCNT_OBJ_1D = 0x0040;
     public static final int DISPCNT_BG0_ON = 0x0100;

@@ -4,16 +4,60 @@ import static com.duckcraftian.upf.gba.GBA.*;
 
 public class PPU {
 
-    private final short[] palette;
     private final byte[] vram;
+
     private final short[] oam;
     private final short[] io;
+    private final short[] palette;
+    private final short[] lineRegs;
+    private final short[] linePalette;
+
+    public Runnable hblankHook, vcountHook;
 
     public PPU() {
-        palette = new short[PALETTE_COLORS];
+        vram = new byte[VRAM_SIZE];
+
         io = new short[IO_SIZE / 2];
         oam = new short[OAM_ENTRIES * 4];
-        vram = new byte[VRAM_SIZE];
+        palette = new short[PALETTE_COLORS];
+        lineRegs = new short[SCREEN_HEIGHT * IO_HALFWORDS];
+        linePalette = new short[SCREEN_HEIGHT * PALETTE_COLORS];
+    }
+
+    public void runFrame() {
+        for (int line = SCREEN_HEIGHT; line < SCANLINES; line++) {
+            startLine(line);
+            runHBlank();
+        }
+
+        for (int line = 0; line < SCREEN_HEIGHT; line++) {
+            startLine(line);
+            System.arraycopy(io, 0, lineRegs, line * IO_HALFWORDS, io.length);
+            System.arraycopy(palette, 0, linePalette, line * PALETTE_COLORS, palette.length);
+            runHBlank();
+        }
+    }
+
+    private void startLine(int line) {
+        write(REG_VCOUNT, line);
+
+        int dispstat = read(REG_DISPSTAT);
+        boolean enabled = (dispstat & DISPSTAT_VCOUNT_IRQ) != 0;
+
+        if (vcountHook != null && enabled && (dispstat >> 8) == line) vcountHook.run();
+    }
+
+    private void runHBlank() {
+        if (hblankHook != null && (read(REG_DISPSTAT) & DISPSTAT_HBLANK_IRQ) != 0)
+            hblankHook.run();
+    }
+
+    public void setHblankHook(Runnable hook) {
+        hblankHook = hook;
+    }
+
+    public void setVcountHook(Runnable hook) {
+        vcountHook = hook;
     }
 
     public void writeOam(int index, int value) {
@@ -54,5 +98,13 @@ public class PPU {
 
     public byte[] getVRAM() {
         return vram;
+    }
+
+    public short[] getLineRegs() {
+        return lineRegs;
+    }
+
+    public short[] getLinePalette() {
+        return linePalette;
     }
 }

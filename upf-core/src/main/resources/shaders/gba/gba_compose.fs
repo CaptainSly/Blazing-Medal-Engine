@@ -1,9 +1,10 @@
 #version 460 core
 
-// #include "shaders/gba/gba_memory.glsl"
-// #include "shaders/gba/gba_bg.glsl"
-// #include "shaders/gba/gba_window.glsl"
-// #include "shaders/gba/gba_blend.glsl"
+// #include "shaders/gba/commons/gba_memory.glsl"
+// #include "shaders/gba/commons/gba_regs.glsl"
+// #include "shaders/gba/commons/gba_bg.glsl"
+// #include "shaders/gba/commons/gba_window.glsl"
+// #include "shaders/gba/commons/gba_blend.glsl"
 
 uniform sampler2D objLayer;
 
@@ -40,10 +41,10 @@ void main() {
 
     if (found < 2) {
         ids[found] = 5;
-        cols[found] = paletteColor(0);
+        cols[found] = paletteColor(0, screen.y);
     }
 
-    ivec3 result = applyBlend(cols[0], cols[1], ids[0], ids[1], topSemi, mask);
+    ivec3 result = applyBlend(cols[0], cols[1], ids[0], ids[1], topSemi, mask, screen.y);
     ivec3 c8 = (result << 3) | (result >> 2);
     color = vec4(vec3(c8) / 255.0, 1.0);
 }

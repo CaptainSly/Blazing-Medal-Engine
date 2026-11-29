@@ -17,14 +17,12 @@ import static org.lwjgl.opengl.GL30.*;
 
 public class PPURenderer implements IDisposable {
 
-    private ShaderProgram blitShader, objShader, composeShader;
-    private FramebufferQuad screen;
-    private Framebuffer objLayer;
+    private final ShaderProgram blitShader, objShader, composeShader;
+    private final FramebufferQuad screen;
+    private final Framebuffer objLayer;
 
-    private int emptyVao, paletteTexture, vramTexture;
-    private ByteBuffer vramUpload;
-
-    private boolean printed = false;
+    private final int emptyVao, paletteTexture, vramTexture, regTexture;
+    private final ByteBuffer vramUpload;
 
     private boolean warnedObj = false;
     private boolean warnedBg = false;
@@ -57,23 +55,28 @@ public class PPURenderer implements IDisposable {
         }
         objShader.end();
 
-        String[] composeUniforms = {"palette", "vram", "objLayer", "dispcnt", "bgScroll",
-                "bgcnt[0]", "bgcnt[1]", "bgcnt[2]", "bgcnt[3]",
-                "win0h", "win1h", "win0v", "win1v", "winin", "winout",
-                "bldcnt", "bldalpha", "bldy"};
+        String[] composeUniforms = {"palette", "vram", "objLayer", "lineRegs"};
         for (String uniform : composeUniforms) composeShader.createUniform(uniform);
 
         composeShader.begin();
         composeShader.set("palette", 0);
         composeShader.set("vram", 1);
         composeShader.set("objLayer", 2);
+        composeShader.set("lineRegs", 3);
         composeShader.end();
 
         paletteTexture = glGenTextures();
         glBindTexture(GL_TEXTURE_2D, paletteTexture);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_R16UI, PALETTE_COLORS, 1, 0, GL_RED_INTEGER, GL_UNSIGNED_SHORT, (ByteBuffer) null);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_R16UI, PALETTE_COLORS, SCREEN_HEIGHT, 0, GL_RED_INTEGER, GL_UNSIGNED_SHORT, (ByteBuffer) null);
+        glBindTexture(GL_TEXTURE_2D, 0);
+
+        regTexture = glGenTextures();
+        glBindTexture(GL_TEXTURE_2D, regTexture);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_R16UI, IO_HALFWORDS, SCREEN_HEIGHT, 0, GL_RED_INTEGER, GL_UNSIGNED_SHORT, (ByteBuffer) null);
         glBindTexture(GL_TEXTURE_2D, 0);
 
         vramUpload = MemoryUtil.memAlloc(VRAM_SIZE);
@@ -86,15 +89,21 @@ public class PPURenderer implements IDisposable {
     }
 
     public void onRender() {
+        PPU.runFrame();
+
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, paletteTexture);
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, PALETTE_COLORS, 1, GL_RED_INTEGER, GL_UNSIGNED_SHORT, PPU.getPaletteTable());
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, PALETTE_COLORS, SCREEN_HEIGHT, GL_RED_INTEGER, GL_UNSIGNED_SHORT, PPU.getLinePalette());
 
         vramUpload.clear();
         vramUpload.put(PPU.getVRAM()).flip();
         glActiveTexture(GL_TEXTURE1);
         glBindTexture(GL_TEXTURE_2D, vramTexture);
         glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 256, VRAM_SIZE / 256, GL_RED_INTEGER, GL_UNSIGNED_BYTE, vramUpload);
+
+        glActiveTexture(GL_TEXTURE3);
+        glBindTexture(GL_TEXTURE_2D, regTexture);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, IO_HALFWORDS, SCREEN_HEIGHT, GL_RED_INTEGER, GL_UNSIGNED_SHORT, PPU.getLineRegs());
 
         drawObjLayer();
         compose();
@@ -186,36 +195,15 @@ public class PPURenderer implements IDisposable {
             glBindTexture(GL_TEXTURE_2D, objLayer.getFramebufferTexture());
 
             int dispcnt = PPU.read(REG_DISPCNT);
-            composeShader.set("dispcnt", dispcnt);
-
-            Vector2i[] scrolls = new Vector2i[4];
-
             for (int n = 0; n < 4; n++) {
                 int cnt = PPU.read(REG_BG0CNT + n * 2);
-                int hofs = PPU.read(REG_BG0HOFS + n * 4);
-                int vofs = PPU.read(REG_BG0HOFS + n * 4 + 2);
-
                 boolean enabled = ((dispcnt & (DISPCNT_BG0_ON << n)) != 0);
                 if (enabled && (cnt & 0xC080) != 0 && !warnedBg) {
                     Logger.error("cnt: " + cnt);
                     warnedBg = true;
                 }
 
-                composeShader.set("bgcnt[" + n + "]", cnt);
-                scrolls[n] = new Vector2i(hofs, vofs);
             }
-
-            composeShader.set("bgScroll", scrolls);
-
-            composeShader.set("win0h", PPU.read(REG_WIN0H));
-            composeShader.set("win1h", PPU.read(REG_WIN1H));
-            composeShader.set("win0v", PPU.read(REG_WIN0V));
-            composeShader.set("win1v", PPU.read(REG_WIN1V));
-            composeShader.set("winin", PPU.read(REG_WININ));
-            composeShader.set("winout", PPU.read(REG_WINOUT));
-            composeShader.set("bldcnt", PPU.read(REG_BLDCNT));
-            composeShader.set("bldalpha", PPU.read(REG_BLDALPHA));
-            composeShader.set("bldy", PPU.read(REG_BLDY));
 
             glBindVertexArray(emptyVao);
             glDrawArrays(GL_TRIANGLES, 0, 3);
@@ -236,6 +224,7 @@ public class PPURenderer implements IDisposable {
         glDeleteVertexArrays(emptyVao);
         glDeleteTextures(paletteTexture);
         glDeleteTextures(vramTexture);
+        glDeleteTextures(regTexture);
 
         if (vramUpload != null)
             MemoryUtil.memFree(vramUpload);

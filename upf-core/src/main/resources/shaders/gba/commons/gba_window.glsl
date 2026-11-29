@@ -14,8 +14,11 @@ bool insideWindow(int h, int v, ivec2 p) {
 }
 
 int windowMask(ivec2 p) {
+    int dispcnt = reg(0x00, p.y);
     if ((dispcnt & 0xE000) == 0) return 0x3F;
-    if ((dispcnt & 0x2000) != 0 && insideWindow(win0h, win0v, p)) return winin & 0x3F;
-    if ((dispcnt & 0x4000) != 0 && insideWindow(win1h, win1v, p)) return (winin >> 8) & 0x3F;
-    return winout & 0x3F; 
+
+    int winin = reg(0x48, p.y);
+    if ((dispcnt & 0x2000) != 0 && insideWindow(reg(0x40, p.y), reg(0x44, p.y), p)) return winin & 0x3F;
+    if ((dispcnt & 0x4000) != 0 && insideWindow(reg(0x42, p.y), reg(0x46, p.y), p)) return (winin >> 8) & 0x3F;
+    return reg(0x4A, p.y) & 0x3F;
 }
