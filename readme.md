@@ -8,6 +8,10 @@ The code has quite a few different easter eggs thrown through out it, in the for
 
 # Current Status
 
+We're drawing the Map. That's about it right now.
+
+![cursor_image_test](readme_images/Cursor_Sprite_Test.png)
+
 The following is implemented and working:
 
 # System Requirements

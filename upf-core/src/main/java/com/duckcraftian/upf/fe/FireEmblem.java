@@ -34,4 +34,27 @@ public class FireEmblem {
     public static final int SYSTEM_OBJ_WIDTH = 18;
     public static final int SYSTEM_OBJ_HEIGHT = 4;
 
+    // Script VM Ops
+    public static final int EndProc = 0x00;
+    public static final int SetName = 0x01;
+    public static final int Call = 0x02;
+    public static final int Repeat = 0x03;
+    public static final int SetEndCallback = 0x04;
+    public static final int StartChild = 0x05;
+    public static final int StartBlockingChild = 0x06;
+    public static final int WaitWhileExists = 0x08;
+    public static final int EndEach = 0x09;
+    public static final int BreakEach = 0x0A;
+    public static final int GotoLabel = 0x0C;
+    public static final int Jump = 0x0D;
+    public static final int Sleep = 0x0E;
+    public static final int SetMark = 0x0F;
+    public static final int Block = 0x10;
+    public static final int EndSelfIfDuplicate = 0x11;
+    public static final int SetUnreadFlag = 0x12;
+    public static final int RepeatWhileTrue = 0x14;
+    public static final int CallAndContinueIfTrue = 0x16;
+    public static final int EndOtherDuplicate = 0x17;
+    public static final int CallWithArgument = 0x18;
+
 }
