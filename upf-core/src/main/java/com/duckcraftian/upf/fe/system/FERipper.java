@@ -4,6 +4,7 @@ import com.duckcraftian.upf.fe.FEText;
 import com.duckcraftian.upf.gba.cart.CartFileSystem;
 import com.duckcraftian.upf.impl.IDisposable;
 import com.duckcraftian.upf.serialization.UPDHSerializer;
+import org.tinylog.Logger;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -40,6 +41,7 @@ public class FERipper implements IDisposable {
         entries.put("text/messages", ripText(rom));
 
         ripMaps(rom, entries);
+        ripSystemObjects(rom, entries);
 
         UPDHSerializer.write(outFile, entries);
     }
@@ -64,6 +66,14 @@ public class FERipper implements IDisposable {
 
             }
         }
+    }
+
+    private void ripSystemObjects(byte[] rom, LinkedHashMap<String, byte[]> entries) throws IOException {
+        entries.put("gfx/system_obj", cfs.readLZ77(SYSTEM_OBJ_GFX));
+        entries.put("gfx/system_obj_pal", Arrays.copyOfRange(rom, SYSTEM_OBJ_PAL, SYSTEM_OBJ_PAL + SYSTEM_OBJ_PAL_SIZE));
+
+        Logger.debug("Graphics Size: " + entries.get("gfx/system_obj").length);
+        Logger.debug("Palette Size: " + entries.get("gfx/system_obj_pal").length);
     }
 
     private byte[] ripText(byte[] rom) throws IOException {

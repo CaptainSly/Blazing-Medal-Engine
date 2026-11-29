@@ -6,12 +6,22 @@ public class PPU {
 
     private final short[] palette;
     private final byte[] vram;
+    private final short[] oam;
     private final short[] io;
 
     public PPU() {
         palette = new short[PALETTE_COLORS];
         io = new short[IO_SIZE / 2];
+        oam = new short[OAM_ENTRIES * 4];
         vram = new byte[VRAM_SIZE];
+    }
+
+    public void writeOam(int index, int value) {
+        oam[index] = (short) value;
+    }
+
+    public int readOam(int index) {
+        return oam[index] & 0xFFFF;
     }
 
     public void writeVram(int offset, byte[] bytes) {

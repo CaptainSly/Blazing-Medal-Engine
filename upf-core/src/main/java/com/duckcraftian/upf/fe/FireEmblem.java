@@ -28,5 +28,10 @@ public class FireEmblem {
     public static final int MAP_BG3CNT = 0x0F0B;
     public static final int MAP_DISPCNT = 0x1F00;
 
+    public static final int SYSTEM_OBJ_GFX = 0x59E8E0;
+    public static final int SYSTEM_OBJ_PAL = 0x59ED70;
+    public static final int SYSTEM_OBJ_PAL_SIZE = 64;
+    public static final int SYSTEM_OBJ_WIDTH = 18;
+    public static final int SYSTEM_OBJ_HEIGHT = 4;
 
 }

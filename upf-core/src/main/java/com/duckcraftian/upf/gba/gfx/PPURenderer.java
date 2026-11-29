@@ -17,37 +17,57 @@ import static org.lwjgl.opengl.GL30.*;
 
 public class PPURenderer implements IDisposable {
 
-    private ShaderProgram backdropShader, blitShader, bgShader;
+    private ShaderProgram blitShader, objShader, composeShader;
     private FramebufferQuad screen;
+    private Framebuffer objLayer;
 
     private int emptyVao, paletteTexture, vramTexture;
     private ByteBuffer vramUpload;
 
     private boolean printed = false;
 
+    private boolean warnedObj = false;
     private boolean warnedBg = false;
 
     public PPURenderer() {
-        backdropShader = new ShaderProgram("shaders/gba/gba_backdrop");
         blitShader = new ShaderProgram("shaders/gba/gba_blit");
+        objShader = new ShaderProgram("shaders/gba/gba_obj");
+        composeShader = new ShaderProgram("shaders/gba/gba_compose");
 
         Framebuffer frame = new Framebuffer(SCREEN_WIDTH, SCREEN_HEIGHT, GL_NEAREST, GL_NEAREST, GL_RGBA8, false);
+        objLayer = new Framebuffer(SCREEN_WIDTH, SCREEN_HEIGHT, GL_NEAREST, GL_NEAREST, GL_RGBA8, false);
         screen = new FramebufferQuad(frame);
 
         emptyVao = glGenVertexArrays();
 
-        bgShader = new ShaderProgram("shaders/gba/gba_bg");
-        bgShader.createUniform("palette");
-        bgShader.createUniform("vram");
-        bgShader.createUniform("tileBase");
-        bgShader.createUniform("mapBase");
-        bgShader.createUniform("scroll");
-        bgShader.begin();
+        objShader.createUniform("palette");
+        objShader.createUniform("vram");
+        objShader.createUniform("spritePos");
+        objShader.createUniform("spriteSize");
+        objShader.createUniform("firstTile");
+        objShader.createUniform("paletteBank");
+        objShader.createUniform("hflip");
+        objShader.createUniform("vflip");
+        objShader.createUniform("map1d");
+        objShader.createUniform("flags");
+        objShader.begin();
         {
-            bgShader.set("palette", 0);
-            bgShader.set("vram", 1);
+            objShader.set("palette", 0);
+            objShader.set("vram", 1);
         }
-        bgShader.end();
+        objShader.end();
+
+        String[] composeUniforms = {"palette", "vram", "objLayer", "dispcnt", "bgScroll",
+                "bgcnt[0]", "bgcnt[1]", "bgcnt[2]", "bgcnt[3]",
+                "win0h", "win1h", "win0v", "win1v", "winin", "winout",
+                "bldcnt", "bldalpha", "bldy"};
+        for (String uniform : composeUniforms) composeShader.createUniform(uniform);
+
+        composeShader.begin();
+        composeShader.set("palette", 0);
+        composeShader.set("vram", 1);
+        composeShader.set("objLayer", 2);
+        composeShader.end();
 
         paletteTexture = glGenTextures();
         glBindTexture(GL_TEXTURE_2D, paletteTexture);
@@ -76,31 +96,8 @@ public class PPURenderer implements IDisposable {
         glBindTexture(GL_TEXTURE_2D, vramTexture);
         glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 256, VRAM_SIZE / 256, GL_RED_INTEGER, GL_UNSIGNED_BYTE, vramUpload);
 
-        screen.begin();
-        {
-            backdropShader.begin();
-            {
-                glBindVertexArray(emptyVao);
-                glDrawArrays(GL_TRIANGLES, 0, 3);
-                glBindVertexArray(0);
-            }
-            backdropShader.end();
-        }
-
-        drawBackground(3);
-
-        if (!printed) {
-            ByteBuffer px = MemoryUtil.memAlloc(4);
-
-            glReadPixels(0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, px);
-            Logger.debug("px[0]: " + (px.get(0) & 0xFF) + ", px[1]: " + (px.get(1) & 0xFF) + ", px[2]: " + (px.get(2) & 0xFF));
-
-            printed = true;
-
-            MemoryUtil.memFree(px);
-        }
-
-        screen.end();
+        drawObjLayer();
+        compose();
 
         int windowWidth = UPF.WINDOW.getWindowWidth();
         int windowHeight = UPF.WINDOW.getWindowHeight();
@@ -118,38 +115,123 @@ public class PPURenderer implements IDisposable {
 
     }
 
-    private void drawBackground(int idx) {
-        if ((PPU.read(REG_DISPCNT) & (DISPCNT_BG0_ON << idx)) == 0) return;
+    private void drawObjLayer() {
+        objLayer.begin();
+        glClearColor(0, 0, 0, 0);
+        glClear(GL_COLOR_BUFFER_BIT);
 
-        int cnt = PPU.read(REG_BG0CNT + idx * 2);
-        boolean is8bpp = (cnt & 0x80) != 0;
-        int size = cnt >> 14;
+        for (int priority = 3; priority >= 0; priority--) drawSprites(priority);
 
-        if ((is8bpp || size != 0) && !warnedBg) {
-            Logger.error("Unimplemented BG Type, BGCNT: " + cnt);
-            warnedBg = true;
+        objLayer.end();
+    }
+
+    private void drawSprites(int priority) {
+        int dispcnt = PPU.read(REG_DISPCNT);
+        if ((dispcnt & DISPCNT_OBJ_ON) == 0) return;
+
+        objShader.begin();
+        {
+            objShader.set("map1d", (dispcnt & DISPCNT_OBJ_1D) != 0);
+            glBindVertexArray(emptyVao);
+
+            for (int i = OAM_ENTRIES - 1; i >= 0; i--) {
+                int a0 = PPU.readOam(i * 4);
+                int a1 = PPU.readOam(i * 4 + 1);
+                int a2 = PPU.readOam(i * 4 + 2);
+
+                boolean hidden = ((a0 >> 8) & 3) == 2;
+                boolean samePriority = ((a2 >> 10) & 3) == priority;
+
+                if (!hidden && samePriority) {
+                    int shape = a0 >> 14;
+                    boolean unsupported = (a0 & 0x2900) != 0 || shape == 3;
+
+                    if (unsupported) {
+                        if (!warnedObj) {
+                            Logger.error("Warning! a0: " + a0);
+                            warnedObj = true;
+                        }
+                    } else {
+                        int k = shape * 4 + (a1 >> 14);
+                        int x = a1 & 0x1FF;
+                        if (x >= 256) x -= 512;
+                        int y = a0 & 0xFF;
+                        if (y >= 160) y -= 256;
+
+                        objShader.set("spritePos", new Vector2i(x, y));
+                        objShader.set("spriteSize", new Vector2i(OBJ_WIDTHS[k], OBJ_HEIGHTS[k]));
+                        objShader.set("firstTile", a2 & 0x3FF);
+                        objShader.set("paletteBank", a2 >> 12);
+                        objShader.set("hflip", (a1 & 0x1000) != 0);
+                        objShader.set("vflip", (a1 & 0x2000) != 0);
+
+                        int flags = 8 | priority;
+                        if ((a0 & 0x0400) != 0) flags |= 4;
+                        objShader.set("flags", flags);
+
+                        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+                    }
+                }
+            }
         }
-
-        int tileBase = ((cnt >> 2) & 3) * 0x4000;
-        int mapBase = ((cnt >> 8) & 31) * 0x800;
-        int hofs = PPU.read(REG_BG0HOFS + idx * 4) & 0x1FF;
-        int vofs = PPU.read(REG_BG0HOFS + idx * 4 + 2) & 0x1FF;
-
-        bgShader.begin();
-        bgShader.set("tileBase", tileBase);
-        bgShader.set("mapBase", mapBase);
-        bgShader.set("scroll", new Vector2i(hofs, vofs));
-        glBindVertexArray(emptyVao);
-        glDrawArrays(GL_TRIANGLES, 0, 3);
         glBindVertexArray(0);
-        bgShader.end();
+        objShader.end();
+    }
+
+    private void compose() {
+        screen.begin();
+        composeShader.begin();
+        {
+            glActiveTexture(GL_TEXTURE2);
+            glBindTexture(GL_TEXTURE_2D, objLayer.getFramebufferTexture());
+
+            int dispcnt = PPU.read(REG_DISPCNT);
+            composeShader.set("dispcnt", dispcnt);
+
+            Vector2i[] scrolls = new Vector2i[4];
+
+            for (int n = 0; n < 4; n++) {
+                int cnt = PPU.read(REG_BG0CNT + n * 2);
+                int hofs = PPU.read(REG_BG0HOFS + n * 4);
+                int vofs = PPU.read(REG_BG0HOFS + n * 4 + 2);
+
+                boolean enabled = ((dispcnt & (DISPCNT_BG0_ON << n)) != 0);
+                if (enabled && (cnt & 0xC080) != 0 && !warnedBg) {
+                    Logger.error("cnt: " + cnt);
+                    warnedBg = true;
+                }
+
+                composeShader.set("bgcnt[" + n + "]", cnt);
+                scrolls[n] = new Vector2i(hofs, vofs);
+            }
+
+            composeShader.set("bgScroll", scrolls);
+
+            composeShader.set("win0h", PPU.read(REG_WIN0H));
+            composeShader.set("win1h", PPU.read(REG_WIN1H));
+            composeShader.set("win0v", PPU.read(REG_WIN0V));
+            composeShader.set("win1v", PPU.read(REG_WIN1V));
+            composeShader.set("winin", PPU.read(REG_WININ));
+            composeShader.set("winout", PPU.read(REG_WINOUT));
+            composeShader.set("bldcnt", PPU.read(REG_BLDCNT));
+            composeShader.set("bldalpha", PPU.read(REG_BLDALPHA));
+            composeShader.set("bldy", PPU.read(REG_BLDY));
+
+            glBindVertexArray(emptyVao);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+            glBindVertexArray(0);
+
+        }
+        composeShader.end();
+        screen.end();
+        glActiveTexture(GL_TEXTURE0);
     }
 
     @Override
     public void onDispose() {
-        backdropShader.onDispose();
         blitShader.onDispose();
-        bgShader.onDispose();
+        objShader.onDispose();
+        composeShader.onDispose();
 
         glDeleteVertexArrays(emptyVao);
         glDeleteTextures(paletteTexture);
@@ -159,6 +241,7 @@ public class PPURenderer implements IDisposable {
             MemoryUtil.memFree(vramUpload);
 
 
+        objLayer.onDispose();
         screen.onDispose();
     }
 }
