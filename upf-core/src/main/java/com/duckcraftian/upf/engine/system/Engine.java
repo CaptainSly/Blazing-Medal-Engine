@@ -75,9 +75,6 @@ public class Engine {
 
         GL.createCapabilities();
 
-        Logger.debug("Renderer: " + glGetString(GL_RENDERER));
-        Logger.debug("SDLVideo Driver: " + SDLVideo.SDL_GetCurrentVideoDriver());
-
         pluginLoader.initializePlugins();
 
         // Is POST Initialization needed in UPF?

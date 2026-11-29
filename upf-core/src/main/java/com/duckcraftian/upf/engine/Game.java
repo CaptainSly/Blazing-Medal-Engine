@@ -4,6 +4,7 @@ import com.duckcraftian.upf.UPF;
 import com.duckcraftian.upf.engine.system.EntryPoint;
 import com.duckcraftian.upf.fe.FEText;
 import com.duckcraftian.upf.fe.FireEmblem;
+import com.duckcraftian.upf.fe.KeyStatus;
 import com.duckcraftian.upf.fe.script.ScriptVM;
 import com.duckcraftian.upf.fe.system.ChapterLoader;
 import com.duckcraftian.upf.fe.system.FERipper;
@@ -74,6 +75,8 @@ public class Game implements EntryPoint {
             throw new RuntimeException(e);
         }
 
+        KeyStatus.reset();
+        KeyStatus.poll();
         renderer = new PPURenderer();
         try {
             ScriptVM.init();
@@ -97,20 +100,16 @@ public class Game implements EntryPoint {
             tick();
             accumulator -= SECONDS_PER_FRAME;
         }
-
-
     }
 
     private void tick() {
-
         onMain();
         onVBlank();
         PPU.runFrame();
-
-        if (gameClock % 600 == 0) Logger.debug("GameClock: " + gameClock + ", Tick Calls: " + tickCalls + ", System time: " + System.nanoTime());
     }
 
     private void onMain() {
+        KeyStatus.poll();
         ScriptVM.runTree(1);
 
         if (gameLock == 0) {
@@ -119,7 +118,6 @@ public class Game implements EntryPoint {
 
         ScriptVM.runTree(3);
         ScriptVM.runTree(5);
-
         ScriptVM.runTree(4);
 
         mainLoopEnded = true;
