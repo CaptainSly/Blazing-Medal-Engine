@@ -89,8 +89,6 @@ public class PPURenderer implements IDisposable {
     }
 
     public void onRender() {
-        PPU.runFrame();
-
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, paletteTexture);
         glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, PALETTE_COLORS, SCREEN_HEIGHT, GL_RED_INTEGER, GL_UNSIGNED_SHORT, PPU.getLinePalette());

@@ -4,6 +4,7 @@ import com.duckcraftian.upf.UPF;
 import com.duckcraftian.upf.engine.system.EntryPoint;
 import com.duckcraftian.upf.fe.FEText;
 import com.duckcraftian.upf.fe.FireEmblem;
+import com.duckcraftian.upf.fe.script.ScriptVM;
 import com.duckcraftian.upf.fe.system.ChapterLoader;
 import com.duckcraftian.upf.fe.system.FERipper;
 import com.duckcraftian.upf.gba.gfx.PPURenderer;
@@ -23,8 +24,21 @@ import static com.duckcraftian.upf.system.Utils.toHex;
 
 public class Game implements EntryPoint {
 
+    public static final float SECONDS_PER_FRAME = 280896.0f / 16777216.0f;
+    public static final int MAX_CATCH_UP = 4;
+    public static final int CLOCK_LIMIT = 215999999;
+    public static final int CLOCK_WRAP = 213840000;
+
+    private int tickCalls;
+
     private Path dataFile;
     private PPURenderer renderer;
+
+    private int gameLock;
+    private int gameClock;
+
+    private boolean mainLoopEnded = false;
+    private double accumulator;
 
     public Game() {
         UPF.REGISTRY_MANAGER.createNamespace(FireEmblem.NAMESPACE);
@@ -62,6 +76,7 @@ public class Game implements EntryPoint {
 
         renderer = new PPURenderer();
         try {
+            ScriptVM.init();
             ChapterLoader.loadChapter(dataFile, 0);
         } catch (IOException e) {
             throw new RuntimeException(e);
@@ -72,6 +87,58 @@ public class Game implements EntryPoint {
 
     @Override
     public void update(float delta) {
+        tickCalls += 1;
+        accumulator += delta;
+
+        double limit = SECONDS_PER_FRAME * MAX_CATCH_UP;
+        if (accumulator > limit) accumulator = limit;
+
+        while (accumulator >= SECONDS_PER_FRAME) {
+            tick();
+            accumulator -= SECONDS_PER_FRAME;
+        }
+
+
+    }
+
+    private void tick() {
+
+        onMain();
+        onVBlank();
+        PPU.runFrame();
+
+        if (gameClock % 600 == 0) Logger.debug("GameClock: " + gameClock + ", Tick Calls: " + tickCalls + ", System time: " + System.nanoTime());
+    }
+
+    private void onMain() {
+        ScriptVM.runTree(1);
+
+        if (gameLock == 0) {
+            ScriptVM.runTree(2);
+        }
+
+        ScriptVM.runTree(3);
+        ScriptVM.runTree(5);
+
+        ScriptVM.runTree(4);
+
+        mainLoopEnded = true;
+    }
+
+    private void onVBlank() {
+        incrementGameClock();
+
+        ScriptVM.runTree(0);
+
+        if (mainLoopEnded) {
+            mainLoopEnded = false;
+        }
+    }
+
+    private void incrementGameClock() {
+        gameClock += 1;
+
+        if (gameClock > CLOCK_LIMIT) gameClock = CLOCK_WRAP;
     }
 
     @Override
