@@ -1,4 +1,4 @@
-package com.duckcraftian.upf.fe.gfx;
+package com.duckcraftian.upf.fe.gfx.font;
 
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;

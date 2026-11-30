@@ -8,9 +8,32 @@ The code has quite a few different easter eggs thrown through out it, in the for
 
 # Current Status
 
-We're drawing the Map. That's about it right now.
+- Rom Ripping
+    - Rom Verification and Extraction
+    - LZ77 Decompression and FE8's Huffman Decoding
+    - Ripping of Character maps, cursor, UI Sprite Data, fonts and ONE real proc script
+    - RNG both FE8 RNG generators
+- GBA Hardware
+    - palette RAM, VRAM, OAM, and Video Registers
+    - Backgrounds - 4Bit Tiles, flipping, scrolling and priority
+    - Sprites
+    - Effects - Windows 0/1, blending, brighten, darken
+    - Scanline Effects - HBlank and VCount Hooks. Registers and palettes recorded per line
+    - Input
+- Game Loop
+    - Fixed GBA-Tick rate. FE8 frame order and game clock
+    - Procs. FE8's task system. Logs unimplemented Routines
+    - Key Logic. new presses, auto-repeat and FE8's every other frame pulse
+    - Sprite System
+    - Cursor- Animation, Movement, held-direction repeat and fast movement
+    - Maps - Loading Chapter maps from ROM
+    - Camera - Follows Cursor and Scrolls larger maps
+    - Text - FE8's fonts
+
+You can pick a chapter by changing the value inside `ChapterLoader.loadChapter(dataFile, CHAPTER_INDEX);` `CHAPTER_INDEX` 0 is the tutorial map. Experiment with numbers to see different maps. 
 
 ![cursor_image_test](readme_images/Cursor_Sprite_Test.png)
+![text_test](readme_images/Text_Test.png)
 
 The following is implemented and working:
 

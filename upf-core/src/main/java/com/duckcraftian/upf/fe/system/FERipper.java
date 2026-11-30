@@ -1,9 +1,10 @@
 package com.duckcraftian.upf.fe.system;
 
-import com.duckcraftian.upf.fe.gfx.FEText;
+import com.duckcraftian.upf.fe.gfx.font.FEText;
 import com.duckcraftian.upf.gba.cart.CartFileSystem;
 import com.duckcraftian.upf.impl.IDisposable;
 import com.duckcraftian.upf.serialization.UPDHSerializer;
+import com.duckcraftian.upf.system.Utils;
 import org.tinylog.Logger;
 
 import java.io.ByteArrayOutputStream;
@@ -43,6 +44,20 @@ public class FERipper implements IDisposable {
         ripSystemObjects(rom, entries);
 
         entries.put("obj/map_cursor", Arrays.copyOfRange(rom, MAP_CURSOR_BLOCK, MAP_CURSOR_BLOCK + MAP_CURSOR_BLOCK_SIZE));
+        entries.put("cursor/directions", Arrays.copyOfRange(rom, CURSOR_DIRECTIONS, CURSOR_DIRECTIONS + 32));
+
+        // Font
+        entries.put("font/color_luts", Arrays.copyOfRange(rom, TEXT_COLOR_LUTS, TEXT_COLOR_LUTS + TEXT_COLOR_LUTS_SIZE));
+        entries.put("font/palettes", Arrays.copyOfRange(rom, TEXT_PALETTES, TEXT_PALETTES + TEXT_PALETTES_SIZE));
+
+        entries.put("font/system", ripFont(rom, FONT_SYSTEM_TABLE));
+        Logger.debug("font/system SHA-1: " + Utils.hash(entries.get("font/system")));
+
+        entries.put("font/talk", ripFont(rom, FONT_TALK_TABLE));
+        Logger.debug("font/talk SHA-1: " + Utils.hash(entries.get("font/talk")));
+
+        // Processes
+        entries.put("proc/map_task", Arrays.copyOfRange(rom, MAP_TASK_FILE, MAP_TASK_FILE + MAP_TASK_SIZE));
 
         UPDHSerializer.write(outFile, entries);
     }
@@ -67,6 +82,25 @@ public class FERipper implements IDisposable {
 
             }
         }
+    }
+
+    private byte[] ripFont(byte[] rom, int table) {
+        byte[] out = new byte[GLYPH_COUNT * GLYPH_RECORD];
+
+        for (int i = 0; i < GLYPH_COUNT; i++) {
+            long pointer = u32LE(rom, table + i * 4);
+
+            if (pointer != 0) {
+                int glyph = (int) (pointer & ROM_ADDRESS_MASK);
+                int at = i * GLYPH_RECORD;
+
+                out[at] = 1;
+                out[at + 1] = rom[glyph + 5];
+                System.arraycopy(rom, glyph + 8, out, at + 2, 64);
+            }
+        }
+
+        return out;
     }
 
     private void ripSystemObjects(byte[] rom, LinkedHashMap<String, byte[]> entries) throws IOException {

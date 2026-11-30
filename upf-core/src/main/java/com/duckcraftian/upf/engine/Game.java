@@ -2,17 +2,20 @@ package com.duckcraftian.upf.engine;
 
 import com.duckcraftian.upf.UPF;
 import com.duckcraftian.upf.engine.system.EntryPoint;
-import com.duckcraftian.upf.fe.game.MapCursor;
-import com.duckcraftian.upf.fe.gfx.FEText;
 import com.duckcraftian.upf.fe.FireEmblem;
 import com.duckcraftian.upf.fe.KeyStatus;
+import com.duckcraftian.upf.fe.game.MapCursor;
+import com.duckcraftian.upf.fe.gfx.Backgrounds;
+import com.duckcraftian.upf.fe.gfx.MapDisplay;
 import com.duckcraftian.upf.fe.gfx.Sprites;
+import com.duckcraftian.upf.fe.gfx.font.FEText;
+import com.duckcraftian.upf.fe.gfx.font.Fonts;
+import com.duckcraftian.upf.fe.gfx.font.Text;
 import com.duckcraftian.upf.fe.script.ScriptVM;
 import com.duckcraftian.upf.fe.system.ChapterLoader;
 import com.duckcraftian.upf.fe.system.FERipper;
 import com.duckcraftian.upf.fe.system.GameClock;
 import com.duckcraftian.upf.gba.gfx.PPURenderer;
-import com.duckcraftian.upf.serialization.UPDHSerializer;
 import org.tinylog.Logger;
 
 import java.io.IOException;
@@ -23,7 +26,10 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.List;
 
+import static com.duckcraftian.upf.fe.FireEmblem.MAP_TASK_ADDRESS;
+import static com.duckcraftian.upf.fe.FireEmblem.ROUTINE_UPDATE_MAP;
 import static com.duckcraftian.upf.gba.GBA.PPU;
+import static com.duckcraftian.upf.gba.GBA.REG_BG0CNT;
 import static com.duckcraftian.upf.serialization.UPDHSerializer.getStreamedData;
 import static com.duckcraftian.upf.system.Utils.toHex;
 
@@ -39,6 +45,7 @@ public class Game implements EntryPoint {
 
     private boolean mainLoopEnded = false;
     private double accumulator;
+    private List<byte[]> messages;
 
     public Game() {
         UPF.REGISTRY_MANAGER.createNamespace(FireEmblem.NAMESPACE);
@@ -62,7 +69,7 @@ public class Game implements EntryPoint {
 
         try {
             byte[] bank = getStreamedData(dataFile, "text/messages");
-            List<byte[]> messages = FEText.splitMessages(bank);
+            messages = FEText.splitMessages(bank);
             MessageDigest digest = MessageDigest.getInstance("SHA-1");
 
             digest.update(bank);
@@ -80,9 +87,25 @@ public class Game implements EntryPoint {
         try {
             ScriptVM.init();
             Sprites.init();
-            MapCursor.load(getStreamedData(dataFile, "obj/map_cursor"));
+            MapCursor.load(getStreamedData(dataFile, "obj/map_cursor"), getStreamedData(dataFile, "cursor/directions"));
             startTestCursorProc();
-            ChapterLoader.loadChapter(dataFile, 0);
+            ChapterLoader.loadChapter(dataFile, 3);
+            Fonts.load(
+                    getStreamedData(dataFile, "font/color_luts"),
+                    getStreamedData(dataFile, "font/palettes"),
+                    getStreamedData(dataFile, "font/system"),
+                    getStreamedData(dataFile, "font/talk")
+            );
+
+            PPU.write(REG_BG0CNT, 0x0C00);
+            Text line = new Text();
+            Fonts.initText(line, 8);
+            Fonts.drawString(line, messages.get(0x212));
+            Fonts.putText(line, Backgrounds.bg0Map, 2 * 32 + 2);
+            Backgrounds.enableSync(1 << 0);
+
+
+            startMapTask();
         } catch (IOException e) {
             throw new RuntimeException(e);
         } catch (NoSuchAlgorithmException e) {
@@ -101,12 +124,25 @@ public class Game implements EntryPoint {
         }
 
         ScriptVM.addRoutine(routine, (proc, arg) -> {
-            MapCursor.put(144, 80, 0);
+            MapCursor.handlePlayerCursorMovements();
+            MapCursor.put(MapCursor.displayX, MapCursor.displayY, 0);
             return 0;
         });
 
         ScriptVM.loadScript(script, bytes);
-        ScriptVM.startRoot(script, 3);
+        ScriptVM.startRoot(script, 2);
+    }
+
+    private void startMapTask() throws IOException {
+        byte[] bytes = getStreamedData(dataFile, "proc/map_task");
+
+        ScriptVM.addRoutine(ROUTINE_UPDATE_MAP, (proc, arg) -> {
+            MapDisplay.updateBmMapDisplay();
+            return 0;
+        });
+
+        ScriptVM.loadScript(MAP_TASK_ADDRESS, bytes);
+        ScriptVM.startRoot(MAP_TASK_ADDRESS, 4);
     }
 
     @Override
@@ -152,6 +188,8 @@ public class Game implements EntryPoint {
 
         if (mainLoopEnded) {
             mainLoopEnded = false;
+            Backgrounds.flushOffsets();
+            Backgrounds.flushBackgrounds();
             Sprites.syncHiOam();
         }
     }

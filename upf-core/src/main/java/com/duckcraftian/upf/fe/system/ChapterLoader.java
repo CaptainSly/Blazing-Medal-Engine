@@ -1,5 +1,7 @@
 package com.duckcraftian.upf.fe.system;
 
+import com.duckcraftian.upf.fe.game.MapCursor;
+import com.duckcraftian.upf.fe.gfx.MapDisplay;
 import com.duckcraftian.upf.system.Utils;
 import org.tinylog.Logger;
 
@@ -37,35 +39,15 @@ public class ChapterLoader {
 
         for (int i = 0; i < MAP_PALETTE_SIZE / 2; i++) PPU.writePalette(MAP_PAL_BANK * 16 + i, u16LE(pal, i * 2));
 
-        int width = u8(layout, 0);
-        int height = u8(layout, 1);
-        byte[] tilemap = new byte[0x800];
-
-        for (int my = 0; my < Math.min(height, 10); my++) {
-            for (int mx = 0; mx < Math.min(width, 15); mx++) {
-                int cell = u16LE(layout, 2 + (my * width + mx) * 2);
-
-                for (int k = 0; k < 4; k++) {
-                    int tile = u16LE(config, (cell + k) * 2);
-                    int col = mx * 2 + (k & 1);
-                    int row = my * 2 + (k >> 1);
-                    int entry = (tile + (MAP_PAL_BANK << 12)) & 0xFFFF;
-
-                    int at = (row * 32 + col) * 2;
-
-                    tilemap[at] = (byte) entry;
-                    tilemap[at + 1] = (byte) (entry >> 8);
-                }
-            }
-        }
-
-        PPU.writeVram(MAP_SCREEN_VRAM, tilemap);
-
         PPU.write(REG_BG0CNT + 3 * 2, MAP_BG3CNT);
         PPU.write(REG_DISPCNT, MAP_DISPCNT);
 
-        Logger.debug("Tilemap: " + Utils.hash(tilemap));
         loadObjUiGfx(dataFile);
+
+        MapCursor.cameraX = 0;
+        MapCursor.cameraY = 0;
+        MapDisplay.setMap(layout, config);
+        MapDisplay.renderBmMap();
     }
 
     private static void copy2dChr(byte[] src, int dst, int width, int height) {
