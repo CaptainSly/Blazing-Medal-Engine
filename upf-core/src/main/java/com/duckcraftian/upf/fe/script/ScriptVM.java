@@ -90,7 +90,7 @@ public class ScriptVM {
         return process;
     }
 
-    public Process startRoot(int script, int rootIndex) {
+    public static Process startRoot(int script, int rootIndex) {
         Process proc = create(script);
         insertRoot(proc, rootIndex);
         return finishStart(proc);
@@ -112,7 +112,7 @@ public class ScriptVM {
         return proc;
     }
 
-    public void insertRoot(Process proc, int rootIndex) {
+    public static void insertRoot(Process proc, int rootIndex) {
         Process root = roots[rootIndex];
 
         if (root != null) {

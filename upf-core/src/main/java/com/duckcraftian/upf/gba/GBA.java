@@ -17,7 +17,6 @@ public class GBA {
     public static final int IO_HALFWORDS = IO_SIZE / 2;
 
     public static final int OAM_ENTRIES = 128;
-    public static final int OAM_HIDDEN = 0x0200;
 
     public static final int OBJ_PAL_BASE = 256;
     public static final int OBJ_VRAM = 0x10000;

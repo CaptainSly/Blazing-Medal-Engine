@@ -66,7 +66,6 @@ public class ChapterLoader {
 
         Logger.debug("Tilemap: " + Utils.hash(tilemap));
         loadObjUiGfx(dataFile);
-        putTestCursor();
     }
 
     private static void copy2dChr(byte[] src, int dst, int width, int height) {
@@ -86,24 +85,6 @@ public class ChapterLoader {
         for (int i = 0; i < SYSTEM_OBJ_PAL_SIZE / 2; i++) PPU.writePalette(OBJ_PAL_BASE + i, u16LE(pal, i * 2));
 
         Logger.debug("GFX Hash: " + Utils.hash(gfx));
-    }
-
-    private static void putTestCursor() {
-        for (int i = 0; i < OAM_ENTRIES; i++) PPU.writeOam(i * 4, OAM_HIDDEN);
-
-        int[] corners = {
-                0x0048, 0x008C, 0x0002,
-                0x0048, 0x109C, 0x0002,
-                0x005A, 0x208C, 0x0002,
-                0x005A, 0x309C, 0x0002
-        };
-
-        for (int i = 0; i < 4; i++) {
-            for (int a = 0; a < 3; a++) {
-                PPU.writeOam(i * 4 + a, corners[i * 3 + a]);
-            }
-        }
-
     }
 
     private static byte[] loadAsset(Path dataFile, int id) throws IOException {

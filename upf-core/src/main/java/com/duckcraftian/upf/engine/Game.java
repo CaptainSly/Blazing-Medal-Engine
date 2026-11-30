@@ -2,12 +2,15 @@ package com.duckcraftian.upf.engine;
 
 import com.duckcraftian.upf.UPF;
 import com.duckcraftian.upf.engine.system.EntryPoint;
-import com.duckcraftian.upf.fe.FEText;
+import com.duckcraftian.upf.fe.game.MapCursor;
+import com.duckcraftian.upf.fe.gfx.FEText;
 import com.duckcraftian.upf.fe.FireEmblem;
 import com.duckcraftian.upf.fe.KeyStatus;
+import com.duckcraftian.upf.fe.gfx.Sprites;
 import com.duckcraftian.upf.fe.script.ScriptVM;
 import com.duckcraftian.upf.fe.system.ChapterLoader;
 import com.duckcraftian.upf.fe.system.FERipper;
+import com.duckcraftian.upf.fe.system.GameClock;
 import com.duckcraftian.upf.gba.gfx.PPURenderer;
 import com.duckcraftian.upf.serialization.UPDHSerializer;
 import org.tinylog.Logger;
@@ -21,22 +24,18 @@ import java.security.NoSuchAlgorithmException;
 import java.util.List;
 
 import static com.duckcraftian.upf.gba.GBA.PPU;
+import static com.duckcraftian.upf.serialization.UPDHSerializer.getStreamedData;
 import static com.duckcraftian.upf.system.Utils.toHex;
 
 public class Game implements EntryPoint {
 
     public static final float SECONDS_PER_FRAME = 280896.0f / 16777216.0f;
     public static final int MAX_CATCH_UP = 4;
-    public static final int CLOCK_LIMIT = 215999999;
-    public static final int CLOCK_WRAP = 213840000;
-
-    private int tickCalls;
 
     private Path dataFile;
     private PPURenderer renderer;
 
     private int gameLock;
-    private int gameClock;
 
     private boolean mainLoopEnded = false;
     private double accumulator;
@@ -62,7 +61,7 @@ public class Game implements EntryPoint {
         }
 
         try {
-            byte[] bank = UPDHSerializer.getStreamedData(dataFile, "text/messages");
+            byte[] bank = getStreamedData(dataFile, "text/messages");
             List<byte[]> messages = FEText.splitMessages(bank);
             MessageDigest digest = MessageDigest.getInstance("SHA-1");
 
@@ -80,6 +79,9 @@ public class Game implements EntryPoint {
         renderer = new PPURenderer();
         try {
             ScriptVM.init();
+            Sprites.init();
+            MapCursor.load(getStreamedData(dataFile, "obj/map_cursor"));
+            startTestCursorProc();
             ChapterLoader.loadChapter(dataFile, 0);
         } catch (IOException e) {
             throw new RuntimeException(e);
@@ -88,9 +90,27 @@ public class Game implements EntryPoint {
         }
     }
 
+    private void startTestCursorProc() {
+        int script = 0x02030000;
+        int routine = 0x02031000;
+
+        byte[] bytes = new byte[16];
+        bytes[0] = 0x03;
+        for (int i = 4; i <= 7; i++) {
+            bytes[i] = (byte) (routine >> ((i - 4) * 8));
+        }
+
+        ScriptVM.addRoutine(routine, (proc, arg) -> {
+            MapCursor.put(144, 80, 0);
+            return 0;
+        });
+
+        ScriptVM.loadScript(script, bytes);
+        ScriptVM.startRoot(script, 3);
+    }
+
     @Override
     public void update(float delta) {
-        tickCalls += 1;
         accumulator += delta;
 
         double limit = SECONDS_PER_FRAME * MAX_CATCH_UP;
@@ -110,34 +130,32 @@ public class Game implements EntryPoint {
 
     private void onMain() {
         KeyStatus.poll();
-        ScriptVM.runTree(1);
+        Sprites.clearSprites();
 
-        if (gameLock == 0) {
-            ScriptVM.runTree(2);
-        }
+        ScriptVM.runTree(1);
+        if (gameLock == 0) ScriptVM.runTree(2);
 
         ScriptVM.runTree(3);
         ScriptVM.runTree(5);
+        Sprites.pushSpriteLayerObjects(0);
+
         ScriptVM.runTree(4);
+        Sprites.pushSpriteLayerObjects(13);
 
         mainLoopEnded = true;
     }
 
     private void onVBlank() {
-        incrementGameClock();
+        GameClock.incrementGameClock();
 
         ScriptVM.runTree(0);
 
         if (mainLoopEnded) {
             mainLoopEnded = false;
+            Sprites.syncHiOam();
         }
     }
 
-    private void incrementGameClock() {
-        gameClock += 1;
-
-        if (gameClock > CLOCK_LIMIT) gameClock = CLOCK_WRAP;
-    }
 
     @Override
     public void render() {

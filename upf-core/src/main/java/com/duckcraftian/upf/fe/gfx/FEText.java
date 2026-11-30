@@ -1,6 +1,4 @@
-package com.duckcraftian.upf.fe;
-
-import com.duckcraftian.upf.system.Utils;
+package com.duckcraftian.upf.fe.gfx;
 
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;

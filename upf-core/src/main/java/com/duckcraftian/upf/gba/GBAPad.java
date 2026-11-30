@@ -33,8 +33,8 @@ public class GBAPad {
         down |= bitIfDown(SDL_SCANCODE_S, BUTTON_B);
         down |= bitIfDown(SDL_SCANCODE_Q, BUTTON_L);
         down |= bitIfDown(SDL_SCANCODE_W, BUTTON_R);
-        down |= bitIfDown(SDL_SCANCODE_RETURN, BUTTON_SELECT);
-        down |= bitIfDown(SDL_SCANCODE_BACKSPACE, BUTTON_START);
+        down |= bitIfDown(SDL_SCANCODE_RETURN, BUTTON_START);
+        down |= bitIfDown(SDL_SCANCODE_BACKSPACE, BUTTON_SELECT);
         down |= bitIfDown(SDL_SCANCODE_DOWN, DPAD_DOWN);
         down |= bitIfDown(SDL_SCANCODE_LEFT, DPAD_LEFT);
         down |= bitIfDown(SDL_SCANCODE_RIGHT, DPAD_RIGHT);

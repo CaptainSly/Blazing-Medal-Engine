@@ -1,6 +1,6 @@
 package com.duckcraftian.upf.fe.system;
 
-import com.duckcraftian.upf.fe.FEText;
+import com.duckcraftian.upf.fe.gfx.FEText;
 import com.duckcraftian.upf.gba.cart.CartFileSystem;
 import com.duckcraftian.upf.impl.IDisposable;
 import com.duckcraftian.upf.serialization.UPDHSerializer;
@@ -14,7 +14,6 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
-import java.util.Map;
 
 import static com.duckcraftian.upf.fe.FireEmblem.*;
 import static com.duckcraftian.upf.gba.GBA.ROM_ADDRESS_MASK;
@@ -42,6 +41,8 @@ public class FERipper implements IDisposable {
 
         ripMaps(rom, entries);
         ripSystemObjects(rom, entries);
+
+        entries.put("obj/map_cursor", Arrays.copyOfRange(rom, MAP_CURSOR_BLOCK, MAP_CURSOR_BLOCK + MAP_CURSOR_BLOCK_SIZE));
 
         UPDHSerializer.write(outFile, entries);
     }

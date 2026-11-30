@@ -21,6 +21,10 @@ public class FireEmblem {
     public static final int CHAPTER_CONFIG = 7;
     public static final int CHAPTER_LAYOUT = 8;
 
+    public static final int MAP_CURSOR_BLOCK = 0x59A458;
+    public static final int MAP_CURSOR_BLOCK_SIZE = 168;
+    public static final int MAP_CURSOR_LUT = 0x68;
+    public static final int MAP_CURSOR_STRETCHED = 0x4E;
     public static final int MAP_PALETTE_SIZE = 320;
     public static final int MAP_PAL_BANK = 6;
     public static final int MAP_TILES_VRAM = 0x8000;
